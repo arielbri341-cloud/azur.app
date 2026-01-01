@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gestion Courtage d'Assurance (LocalStorage) - Single File</title>
+
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --accent:#4f9cf9; /* bleu vif */
+      --accent-2:#7ee7c7; /* vert menthe */
+      --bg:#f6fbff; /* fond doux */
+      --card:#ffffff;
+    }
+    body{background: linear-gradient(180deg,var(--bg),#69cdd8); font-family: 'Segoe UI', Tahoma, sans-serif;}
+    .brand { font-weight:700; color:var(--accent); }
+    .sidebar { min-width:220px; background: linear-gradient(180deg,#ffffff,rgba(127,196,255,0.06)); border-right:1px solid rgba(0,0,0,0.04); }
+    .nav-link.active { background: linear-gradient(90deg, rgba(79,156,249,0.12), rgba(126,231,199,0.06)); border-radius:8px; }
+    .card-ghost { background: linear-gradient(180deg, rgba(255,255,255,0.85), rgba(255,255,255,0.9)); box-shadow: 0 8px 20px rgba(79,156,249,0.06); border: none; }
+    .table-actions i{cursor:pointer}
+    .muted-small{font-size:0.85rem; color:#6c757d}
+    /* animations */
+    .fade-in{animation:fadeIn .45s ease both}
+    @keyframes fadeIn{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none}}
+
+    /* responsive tweaks */
+    @media (max-width: 991px){ .sidebar{display:none} }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
+    <div class="container-fluid">
+      <a class="navbar-brand brand d-flex align-items-center" href="#">
+        <i class="bi bi-shield-lock-fill me-2" style="font-size:1.3rem;color:var(--accent)"></i>
+        CourtagePro
+      </a>
+      <button class="btn btn-outline-secondary d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasMenu" aria-controls="offcanvasMenu">
+        <i class="bi bi-list"></i>
+      </button>
+
+      <div class="d-flex align-items-center ms-auto">
+        <div class="me-3 text-end d-none d-md-block">
+          <div class="muted-small">Bienvenue, <strong>Bri</strong></div>
+          <div class="muted-small">Dashboard Courtage</div>
+        </div>
+        <button class="btn btn-primary" id="btnNewPolicy"><i class="bi bi-plus-lg me-2"></i>Nouvelle police</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container-fluid mt-4">
+    <div class="row">
+      <div class="col-lg-2 sidebar p-3 d-none d-lg-block">
+        <ul class="nav flex-column">
+          <li class="nav-item mb-2"><a class="nav-link active" href="#dashboard" data-bs-toggle="tab"><i class="bi bi-speedometer2 me-2"></i>Tableau de bord</a></li>
+          <li class="nav-item mb-2"><a class="nav-link" href="#clients" data-bs-toggle="tab"><i class="bi bi-people me-2"></i>Clients</a></li>
+          <li class="nav-item mb-2"><a class="nav-link" href="#policies" data-bs-toggle="tab"><i class="bi bi-file-earmark-text me-2"></i>Polices</a></li>
+          <li class="nav-item mb-2"><a class="nav-link" href="#claims" data-bs-toggle="tab"><i class="bi bi-exclamation-triangle me-2"></i>Sinistres</a></li>
+          <li class="nav-item mb-2"><a class="nav-link" href="#brokers" data-bs-toggle="tab"><i class="bi bi-person-badge me-2"></i>Courtiers</a></li>
+          <li class="nav-item mt-3"><a class="nav-link text-muted" href="#settings" data-bs-toggle="tab"><i class="bi bi-gear me-2"></i>Paramètres / Export</a></li>
+        </ul>
+      </div>
+
+      <div class="col-lg-10">
+        <div class="tab-content">
+          <!-- Dashboard -->
+          <div class="tab-pane active" id="dashboard">
+            <div class="row g-3 mb-3">
+              <div class="col-md-3">
+                <div class="card card-ghost p-3">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                      <h6 class="mb-1">Clients</h6>
+                      <h3 id="statClients">0</h3>
+                      <div class="muted-small">Total clients enregistrés</div>
+                    </div>
+                    <i class="bi bi-people" style="font-size:2rem;color:var(--accent)"></i>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-md-3">
+                <div class="card card-ghost p-3">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                      <h6 class="mb-1">Polices</h6>
+                      <h3 id="statPolicies">0</h3>
+                      <div class="muted-small">Polices actives</div>
+                    </div>
+                    <i class="bi bi-file-earmark-text" style="font-size:2rem;color:var(--accent-2)"></i>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-md-3">
+                <div class="card card-ghost p-3">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                      <h6 class="mb-1">Sinistres</h6>
+                      <h3 id="statClaims">0</h3>
+                      <div class="muted-small">Signalés</div>
+                    </div>
+                    <i class="bi bi-exclamation-triangle" style="font-size:2rem;color:#f59e42"></i>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-md-3">
+                <div class="card card-ghost p-3">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                      <h6 class="mb-1">Revenu estimé</h6>
+                      <h3 id="statRevenue">0</h3>
+                      <div class="muted-small">Somme des primes</div>
+                    </div>
+                    <i class="bi bi-currency-dollar" style="font-size:2rem;color:#6f42c1"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-lg-8">
+                <div class="card card-ghost p-3">
+                  <div class="d-flex justify-content-between mb-2">
+                    <h5 class="mb-0">Répartition des polices</h5>
+                    <div class="muted-small">Types & montant</div>
+                  </div>
+                  <canvas id="chartPolicies" height="120"></canvas>
+                </div>
+              </div>
+
+              <div class="col-lg-4">
+                <div class="card card-ghost p-3">
+                  <h5>Actions rapides</h5>
+                  <div class="d-grid gap-2">
+                    <button class="btn btn-outline-primary" id="btnNewClient"><i class="bi bi-person-plus me-2"></i>Ajouter client</button>
+                    <button class="btn btn-outline-success" id="btnNewBroker"><i class="bi bi-person-badge me-2"></i>Ajouter courtier</button>
+                    <button class="btn btn-outline-warning" id="btnNewClaim"><i class="bi bi-flag me-2"></i>Signaler sinistre</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="row mt-3">
+              <div class="col-12">
+                <div class="card card-ghost p-3">
+                  <h5>Polices récentes</h5>
+                  <div class="table-responsive">
+                    <table class="table table-hover" id="tableRecentPolicies">
+                      <thead><tr><th>#</th><th>Numéro</th><th>Client</th><th>Type</th><th>Prime</th><th>Courtage</th><th>Échéance</th><th></th></tr></thead>
+                      <tbody></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Clients -->
+          <div class="tab-pane" id="clients">
+            <div class="card card-ghost p-3 fade-in">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5>Gestion des clients</h5>
+                <div>
+                  <input class="form-control d-inline-block me-2" id="searchClient" placeholder="Rechercher client..." style="width:260px">
+                  <button class="btn btn-primary" id="openClientForm"><i class="bi bi-plus-lg me-2"></i>Nouvel client</button>
+                </div>
+              </div>
+
+              <div class="table-responsive">
+                <table class="table table-striped" id="tableClients">
+                  <thead><tr><th>#</th><th>Nom</th><th>Téléphone</th><th>Email</th><th>Adresse</th><th></th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Policies -->
+          <div class="tab-pane" id="policies">
+            <div class="card card-ghost p-3 fade-in">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5>Polices d'assurance</h5>
+                <div>
+                  <input class="form-control d-inline-block me-2" id="searchPolicy" placeholder="Rechercher police..." style="width:260px">
+                  <button class="btn btn-primary" id="openPolicyForm"><i class="bi bi-plus-lg me-2"></i>Nouvelle police</button>
+                </div>
+              </div>
+
+              <div class="table-responsive">
+                <table class="table table-hover" id="tablePolicies">
+                  <thead><tr><th>#</th><th>Numéro</th><th>Client</th><th>Type</th><th>Prime</th><th>Échéance</th><th>Courtage</th><th></th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Claims -->
+          <div class="tab-pane" id="claims">
+            <div class="card card-ghost p-3 fade-in">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5>Sinistres</h5>
+                <div>
+                  <input class="form-control d-inline-block me-2" id="searchClaim" placeholder="Rechercher sinistre..." style="width:260px">
+                  <button class="btn btn-warning" id="openClaimForm"><i class="bi bi-flag me-2"></i>Signaler</button>
+                </div>
+              </div>
+
+              <div class="table-responsive">
+                <table class="table table-bordered" id="tableClaims">
+                  <thead><tr><th>#</th><th>Police</th><th>Client</th><th>Type</th><th>Montant estimé</th><th>Statut</th><th></th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Brokers -->
+          <div class="tab-pane" id="brokers">
+            <div class="card card-ghost p-3 fade-in">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5>Courtiers</h5>
+                <div>
+                  <button class="btn btn-success" id="openBrokerForm"><i class="bi bi-person-plus me-2"></i>Ajouter courtier</button>
+                </div>
+              </div>
+
+              <div class="table-responsive">
+                <table class="table" id="tableBrokers"><thead><tr><th>#</th><th>Nom</th><th>Téléphone</th><th>Email</th><th>Commission (%)</th><th></th></tr></thead><tbody></tbody></table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Settings -->
+          <div class="tab-pane" id="settings">
+            <div class="card card-ghost p-3 fade-in">
+              <h5>Export / Import</h5>
+              <p class="muted-small">Sauvegarde des données localement ou import depuis JSON.</p>
+              <div class="d-flex gap-2">
+                <button class="btn btn-outline-secondary" id="btnExport">Exporter (JSON)</button>
+                <button class="btn btn-outline-primary" id="btnImport">Importer (JSON)</button>
+                <button class="btn btn-danger" id="btnReset">Réinitialiser tout</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offcanvas for mobile nav -->
+  <div class="offcanvas offcanvas-start" tabindex="-1" id="offcanvasMenu">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title">Courtages</h5>
+      <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body">
+      <ul class="nav flex-column">
+        <li class="nav-item mb-2"><a class="nav-link active" href="#dashboard" data-bs-toggle="tab" data-bs-dismiss="offcanvas">Tableau de bord</a></li>
+        <li class="nav-item mb-2"><a class="nav-link" href="#clients" data-bs-toggle="tab" data-bs-dismiss="offcanvas">Clients</a></li>
+        <li class="nav-item mb-2"><a class="nav-link" href="#policies" data-bs-toggle="tab" data-bs-dismiss="offcanvas">Polices</a></li>
+        <li class="nav-item mb-2"><a class="nav-link" href="#claims" data-bs-toggle="tab" data-bs-dismiss="offcanvas">Sinistres</a></li>
+        <li class="nav-item mb-2"><a class="nav-link" href="#brokers" data-bs-toggle="tab" data-bs-dismiss="offcanvas">Courtiers</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Modals: Client, Policy, Claim, Broker, Import -->
+  <div class="modal fade" id="modalClient" tabindex="-1">
+    <div class="modal-dialog">
+      <form class="modal-content" id="formClient">
+        <div class="modal-header"><h5 class="modal-title">Client</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <input type="hidden" id="clientId">
+          <div class="mb-2"><label>Nom complet</label><input required class="form-control" id="clientName"></div>
+          <div class="mb-2"><label>Téléphone</label><input class="form-control" id="clientPhone"></div>
+          <div class="mb-2"><label>Email</label><input class="form-control" id="clientEmail" type="email"></div>
+          <div class="mb-2"><label>Adresse</label><input class="form-control" id="clientAddress"></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn btn-primary" type="submit">Enregistrer</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modalPolicy" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <form class="modal-content" id="formPolicy">
+        <div class="modal-header"><h5 class="modal-title">Police</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <input type="hidden" id="policyId">
+          <div class="row g-2">
+            <div class="col-md-6"><label>Numéro</label><input required class="form-control" id="policyNumber"></div>
+            <div class="col-md-6"><label>Type</label><select class="form-select" id="policyType"><option>Auto</option><option>Habitation</option><option>Santé</option><option>Vie</option><option>Entreprise</option></select></div>
+            <div class="col-md-6"><label>Client</label><select class="form-select" id="policyClient"></select></div>
+            <div class="col-md-6"><label>Courtage (en %)</label><input class="form-control" id="policyBrokerage" type="number" min="0" max="100" value="10"></div>
+            <div class="col-md-6"><label>Prime annuelle</label><input class="form-control" id="policyPremium" type="number" step="0.01"></div>
+            <div class="col-md-6"><label>Échéance</label><input class="form-control" id="policyExpiry" type="date"></div>
+            <div class="col-12"><label>Notes</label><textarea class="form-control" id="policyNotes"></textarea></div>
+          </div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn btn-primary" type="submit">Enregistrer</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modalClaim" tabindex="-1">
+    <div class="modal-dialog">
+      <form class="modal-content" id="formClaim">
+        <div class="modal-header"><h5 class="modal-title">Sinistre</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <input type="hidden" id="claimId">
+          <div class="mb-2"><label>Police</label><select class="form-select" id="claimPolicy"></select></div>
+          <div class="mb-2"><label>Type</label><input class="form-control" id="claimType"></div>
+          <div class="mb-2"><label>Montant estimé</label><input class="form-control" id="claimAmount" type="number"></div>
+          <div class="mb-2"><label>Statut</label><select class="form-select" id="claimStatus"><option>Ouvert</option><option>En cours</option><option>Clos</option></select></div>
+          <div class="mb-2"><label>Commentaires</label><textarea class="form-control" id="claimNotes"></textarea></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn btn-warning" type="submit">Enregistrer</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modalBroker" tabindex="-1">
+    <div class="modal-dialog">
+      <form class="modal-content" id="formBroker">
+        <div class="modal-header"><h5 class="modal-title">Courtier</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <input type="hidden" id="brokerId">
+          <div class="mb-2"><label>Nom</label><input class="form-control" id="brokerName"></div>
+          <div class="mb-2"><label>Téléphone</label><input class="form-control" id="brokerPhone"></div>
+          <div class="mb-2"><label>Email</label><input class="form-control" id="brokerEmail" type="email"></div>
+          <div class="mb-2"><label>Commission (%)</label><input class="form-control" id="brokerCommission" type="number" value="10"></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn btn-success" type="submit">Enregistrer</button></div>
+      </form>
+    </div>
+  </div>
+
+  <input type="file" id="fileImport" accept="application/json" style="display:none">
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    // Key names
+    const KEY = {
+      clients: 'courtage_clients_v1',
+      policies: 'courtage_policies_v1',
+      claims: 'courtage_claims_v1',
+      brokers: 'courtage_brokers_v1'
+    };
+
+    // Utilities
+    const uid = ()=> '_' + Math.random().toString(36).slice(2,9);
+    const formatCurrency = (n)=> new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(Number(n||0));
+
+    // Data helpers
+    function read(key){ try { return JSON.parse(localStorage.getItem(key)||'[]'); } catch(e){return []}}
+    function write(key,data){ localStorage.setItem(key, JSON.stringify(data||[])); }
+
+    // Initial seed (only if empty) - friendly demo data
+    
+
+    // Renderers
+    function renderStats(){
+      const clients = read(KEY.clients).length;
+      const policies = read(KEY.policies);
+      const claims = read(KEY.claims).length;
+      const revenue = policies.reduce((s,p)=> s + Number(p.premium||0),0);
+
+      document.getElementById('statClients').innerText = clients;
+      document.getElementById('statPolicies').innerText = policies.length;
+      document.getElementById('statClaims').innerText = claims;
+      document.getElementById('statRevenue').innerText = formatCurrency(revenue);
+
+      // recent policies
+      const tbody = document.querySelector('#tableRecentPolicies tbody'); tbody.innerHTML='';
+      policies.slice().reverse().slice(0,6).forEach((p,i)=>{
+        const client = read(KEY.clients).find(c=>c.id===p.clientId) || {name:'--'};
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${i+1}</td><td>${p.number}</td><td>${client.name}</td><td>${p.type}</td><td>${formatCurrency(p.premium)}</td><td>${p.brokerage}%</td><td>${p.expiry}</td><td><div class="table-actions"><i class="bi bi-eye-fill text-primary" title="Voir" onclick="viewPolicy('${p.id}')"></i></div></td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderClients(filter=''){
+      const data = read(KEY.clients).filter(c=> (c.name||'').toLowerCase().includes(filter.toLowerCase()) || (c.email||'').toLowerCase().includes(filter.toLowerCase()));
+      const tbody = document.querySelector('#tableClients tbody'); tbody.innerHTML='';
+      data.forEach((c,i)=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${i+1}</td><td>${c.name}</td><td>${c.phone||''}</td><td>${c.email||''}</td><td>${c.address||''}</td><td><i class='bi bi-pencil-square text-success me-2' onclick="editClient('${c.id}')"></i><i class='bi bi-trash text-danger' onclick="deleteClient('${c.id}')"></i></td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderBrokers(){
+      const data = read(KEY.brokers);
+      const tbody = document.querySelector('#tableBrokers tbody'); tbody.innerHTML='';
+      data.forEach((b,i)=>{ const tr = document.createElement('tr'); tr.innerHTML = `<td>${i+1}</td><td>${b.name}</td><td>${b.phone||''}</td><td>${b.email||''}</td><td>${b.commission||0}</td><td><i class='bi bi-pencil-square text-success me-2' onclick="editBroker('${b.id}')"></i><i class='bi bi-trash text-danger' onclick="deleteBroker('${b.id}')"></i></td>`; tbody.appendChild(tr); });
+    }
+
+    function renderPolicies(filter=''){
+      const data = read(KEY.policies).filter(p=> (p.number||'').toLowerCase().includes(filter.toLowerCase()) || (p.type||'').toLowerCase().includes(filter.toLowerCase()));
+      const tbody = document.querySelector('#tablePolicies tbody'); tbody.innerHTML='';
+      data.forEach((p,i)=>{
+        const client = read(KEY.clients).find(c=>c.id===p.clientId) || {name:'--'};
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${i+1}</td><td>${p.number}</td><td>${client.name}</td><td>${p.type}</td><td>${formatCurrency(p.premium)}</td><td>${p.expiry}</td><td>${p.brokerage}%</td><td><i class='bi bi-pencil-square text-success me-2' onclick="editPolicy('${p.id}')"></i><i class='bi bi-trash text-danger' onclick="deletePolicy('${p.id}')"></i></td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderClaims(filter=''){
+      const data = read(KEY.claims).filter(c=> (c.type||'').toLowerCase().includes(filter.toLowerCase()));
+      const tbody = document.querySelector('#tableClaims tbody'); tbody.innerHTML='';
+      data.forEach((c,i)=>{
+        const policy = read(KEY.policies).find(p=>p.id===c.policyId) || {number:'--'};
+        const client = read(KEY.clients).find(x=>x.id===policy.clientId) || {name:'--'};
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${i+1}</td><td>${policy.number}</td><td>${client.name}</td><td>${c.type}</td><td>${formatCurrency(c.amount)}</td><td>${c.status}</td><td><i class='bi bi-pencil-square text-success me-2' onclick="editClaim('${c.id}')"></i><i class='bi bi-trash text-danger' onclick="deleteClaim('${c.id}')"></i></td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Chart
+    let policyChart = null;
+    function renderChart(){
+      const policies = read(KEY.policies);
+      const groups = {};
+      policies.forEach(p=> groups[p.type] = (groups[p.type]||0) + Number(p.premium||0));
+      const labels = Object.keys(groups);
+      const data = Object.values(groups);
+      const ctx = document.getElementById('chartPolicies');
+      if(policyChart) policyChart.destroy();
+      policyChart = new Chart(ctx,{
+        type:'doughnut',
+        data:{ labels, datasets:[{ data, backgroundColor: ['#4f9cf9','#7ee7c7','#f59e42','#6f42c1','#ffc107'] }] },
+        options:{ plugins:{ legend:{ position:'bottom' } } }
+      });
+    }
+
+    // CRUD actions (Client)
+    window.editClient = function(id){
+      const c = read(KEY.clients).find(x=>x.id===id); if(!c) return;
+      document.getElementById('clientId').value = c.id; document.getElementById('clientName').value = c.name; document.getElementById('clientPhone').value = c.phone; document.getElementById('clientEmail').value = c.email; document.getElementById('clientAddress').value = c.address;
+      new bootstrap.Modal(document.getElementById('modalClient')).show();
+    }
+    window.deleteClient = function(id){ if(!confirm('Supprimer ce client ?')) return; const data = read(KEY.clients).filter(x=>x.id!==id); write(KEY.clients,data); refreshAll(); }
+
+    // Policy
+    window.editPolicy = function(id){ const p = read(KEY.policies).find(x=>x.id===id); if(!p) return; document.getElementById('policyId').value=p.id; document.getElementById('policyNumber').value=p.number; document.getElementById('policyType').value=p.type; document.getElementById('policyPremium').value=p.premium; document.getElementById('policyBrokerage').value=p.brokerage; document.getElementById('policyExpiry').value=p.expiry; document.getElementById('policyNotes').value=p.notes; fillClientSelect(); document.getElementById('policyClient').value=p.clientId; new bootstrap.Modal(document.getElementById('modalPolicy')).show(); }
+    window.deletePolicy = function(id){ if(!confirm('Supprimer cette police ?')) return; write(KEY.policies, read(KEY.policies).filter(x=>x.id!==id)); refreshAll(); }
+    window.viewPolicy = function(id){ const p = read(KEY.policies).find(x=>x.id===id); if(!p) return alert('Non trouvé'); const c = read(KEY.clients).find(x=>x.id===p.clientId) || {}; alert(`Police: ${p.number}\nClient: ${c.name}\nType: ${p.type}\nPrime: ${formatCurrency(p.premium)}\nÉchéance: ${p.expiry}`); }
+
+    // Claim
+    window.editClaim = function(id){ const c = read(KEY.claims).find(x=>x.id===id); if(!c) return; document.getElementById('claimId').value=c.id; fillPolicySelect(); document.getElementById('claimPolicy').value=c.policyId; document.getElementById('claimType').value=c.type; document.getElementById('claimAmount').value=c.amount; document.getElementById('claimStatus').value=c.status; document.getElementById('claimNotes').value=c.notes; new bootstrap.Modal(document.getElementById('modalClaim')).show(); }
+    window.deleteClaim = function(id){ if(!confirm('Supprimer ce sinistre ?')) return; write(KEY.claims, read(KEY.claims).filter(x=>x.id!==id)); refreshAll(); }
+
+    // Broker
+    window.editBroker = function(id){ const b = read(KEY.brokers).find(x=>x.id===id); if(!b) return; document.getElementById('brokerId').value=b.id; document.getElementById('brokerName').value=b.name; document.getElementById('brokerPhone').value=b.phone; document.getElementById('brokerEmail').value=b.email; document.getElementById('brokerCommission').value=b.commission; new bootstrap.Modal(document.getElementById('modalBroker')).show(); }
+    window.deleteBroker = function(id){ if(!confirm('Supprimer ce courtier ?')) return; write(KEY.brokers, read(KEY.brokers).filter(x=>x.id!==id)); refreshAll(); }
+
+    // Fill selects
+    function fillClientSelect(){ const sel = document.getElementById('policyClient'); sel.innerHTML=''; read(KEY.clients).forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=c.name; sel.appendChild(o);} ); }
+    function fillPolicySelect(){ const sel = document.getElementById('claimPolicy'); sel.innerHTML=''; read(KEY.policies).forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent=p.number; sel.appendChild(o);} ); }
+
+    // Forms submit
+    document.getElementById('formClient').addEventListener('submit', function(e){ e.preventDefault(); const id = document.getElementById('clientId').value; const name = document.getElementById('clientName').value; const phone = document.getElementById('clientPhone').value; const email = document.getElementById('clientEmail').value; const address = document.getElementById('clientAddress').value; if(id){ const arr = read(KEY.clients).map(c=> c.id===id? {...c,name,phone,email,address}: c); write(KEY.clients,arr); } else { const arr = read(KEY.clients); arr.push({id:uid(),name,phone,email,address}); write(KEY.clients,arr); }
+      bootstrap.Modal.getInstance(document.getElementById('modalClient')).hide(); refreshAll(); });
+
+    document.getElementById('formBroker').addEventListener('submit', function(e){ e.preventDefault(); const id=document.getElementById('brokerId').value; const name=document.getElementById('brokerName').value; const phone=document.getElementById('brokerPhone').value; const email=document.getElementById('brokerEmail').value; const commission=Number(document.getElementById('brokerCommission').value||0);
+      if(id){ write(KEY.brokers, read(KEY.brokers).map(b=> b.id===id? {...b,name,phone,email,commission}: b)); } else { const arr=read(KEY.brokers); arr.push({id:uid(),name,phone,email,commission}); write(KEY.brokers,arr);} bootstrap.Modal.getInstance(document.getElementById('modalBroker')).hide(); refreshAll(); });
+
+    document.getElementById('formPolicy').addEventListener('submit', function(e){ e.preventDefault(); const id=document.getElementById('policyId').value; const number=document.getElementById('policyNumber').value; const type=document.getElementById('policyType').value; const clientId=document.getElementById('policyClient').value; const brokerage=document.getElementById('policyBrokerage').value; const premium=document.getElementById('policyPremium').value; const expiry=document.getElementById('policyExpiry').value; const notes=document.getElementById('policyNotes').value;
+      if(id){ write(KEY.policies, read(KEY.policies).map(p=> p.id===id? {...p,number,type,clientId,brokerage,premium,expiry,notes}: p)); } else { const arr=read(KEY.policies); arr.push({id:uid(),number,type,clientId,brokerage,premium,expiry,notes}); write(KEY.policies,arr);} bootstrap.Modal.getInstance(document.getElementById('modalPolicy')).hide(); refreshAll(); });
+
+    document.getElementById('formClaim').addEventListener('submit', function(e){ e.preventDefault(); const id=document.getElementById('claimId').value; const policyId=document.getElementById('claimPolicy').value; const type=document.getElementById('claimType').value; const amount=document.getElementById('claimAmount').value; const status=document.getElementById('claimStatus').value; const notes=document.getElementById('claimNotes').value;
+      if(id){ write(KEY.claims, read(KEY.claims).map(c=> c.id===id? {...c,policyId,type,amount,status,notes}: c)); } else { const arr=read(KEY.claims); arr.push({id:uid(),policyId,type,amount,status,notes,created:new Date().toISOString()}); write(KEY.claims,arr);} bootstrap.Modal.getInstance(document.getElementById('modalClaim')).hide(); refreshAll(); });
+
+    // Buttons
+    document.getElementById('openClientForm').addEventListener('click', ()=>{ document.getElementById('clientId').value=''; document.getElementById('formClient').reset(); new bootstrap.Modal(document.getElementById('modalClient')).show(); });
+    document.getElementById('openBrokerForm').addEventListener('click', ()=>{ document.getElementById('brokerId').value=''; document.getElementById('formBroker').reset(); new bootstrap.Modal(document.getElementById('modalBroker')).show(); });
+    document.getElementById('openPolicyForm').addEventListener('click', ()=>{ document.getElementById('policyId').value=''; document.getElementById('formPolicy').reset(); fillClientSelect(); document.getElementById('policyBrokerage').value=10; new bootstrap.Modal(document.getElementById('modalPolicy')).show(); });
+    document.getElementById('openClaimForm').addEventListener('click', ()=>{ document.getElementById('claimId').value=''; document.getElementById('formClaim').reset(); fillPolicySelect(); new bootstrap.Modal(document.getElementById('modalClaim')).show(); });
+
+    document.getElementById('btnNewClient').addEventListener('click', ()=> document.getElementById('openClientForm').click());
+    document.getElementById('btnNewBroker').addEventListener('click', ()=> document.getElementById('openBrokerForm').click());
+    document.getElementById('btnNewPolicy').addEventListener('click', ()=> document.getElementById('openPolicyForm').click());
+    document.getElementById('btnNewClaim').addEventListener('click', ()=> document.getElementById('openClaimForm').click());
+
+    // Search
+    document.getElementById('searchClient').addEventListener('input', (e)=> renderClients(e.target.value));
+    document.getElementById('searchPolicy').addEventListener('input', (e)=> renderPolicies(e.target.value));
+    document.getElementById('searchClaim').addEventListener('input', (e)=> renderClaims(e.target.value));
+
+    // Export / Import / Reset
+    document.getElementById('btnExport').addEventListener('click', ()=>{
+      const payload = { clients: read(KEY.clients), policies: read(KEY.policies), claims: read(KEY.claims), brokers: read(KEY.brokers) };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'courtage_export_'+new Date().toISOString().slice(0,10)+'.json'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('btnImport').addEventListener('click', ()=> document.getElementById('fileImport').click());
+    document.getElementById('fileImport').addEventListener('change', function(){ const f=this.files[0]; if(!f) return; const reader = new FileReader(); reader.onload = function(){ try{ const json = JSON.parse(reader.result); if(confirm('Importer et remplacer les données locales ?')){ write(KEY.clients,json.clients||[]); write(KEY.policies,json.policies||[]); write(KEY.claims,json.claims||[]); write(KEY.brokers,json.brokers||[]); refreshAll(); alert('Import terminé'); } }catch(e){ alert('Fichier JSON invalide'); } } ; reader.readAsText(f);} );
+
+    document.getElementById('btnReset').addEventListener('click', ()=>{ if(confirm('Réinitialiser toutes les données locales ?')){ localStorage.removeItem(KEY.clients); localStorage.removeItem(KEY.policies); localStorage.removeItem(KEY.claims); localStorage.removeItem(KEY.brokers); seedIfEmpty(); refreshAll(); alert('Données réinitialisées'); } });
+
+    // Refresh everything
+    function refreshAll(){ renderClients(); renderBrokers(); renderPolicies(); renderClaims(); renderStats(); renderChart(); fillClientSelect(); fillPolicySelect(); }
+
+    // initialize
+    seedIfEmpty(); refreshAll();
+
+    // small helper to expose refresh in console
+    window.refreshAll = refreshAll;
+  </script>
+
+</body>
+</html>
